@@ -1,6 +1,9 @@
 import { useState, useRef, ChangeEvent, DragEvent } from 'react';
 import { convertImageToHTML } from './services/api';
 import { ConversionResult } from './types';
+import { useToast } from './hooks/useToast';
+import { ToastContainer } from './components/Toast';
+import { CodeBlock } from './components/CodeBlock';
 import './App.css';
 
 function App() {
@@ -11,6 +14,7 @@ function App() {
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'preview' | 'html' | 'css'>('preview');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { toasts, removeToast, success, error: showError } = useToast();
 
   const handleFileSelect = (file: File) => {
     if (!file.type.startsWith('image/')) {
@@ -72,19 +76,28 @@ function App() {
     }
   };
 
-  const handleCopy = (text: string, type: string) => {
-    navigator.clipboard.writeText(text);
-    alert(`${type} copied to clipboard!`);
+  const handleCopy = async (text: string, type: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      success('Copied!', `${type} copied to clipboard`);
+    } catch (err) {
+      showError('Failed to copy', 'Please try again');
+    }
   };
 
   const handleDownload = (content: string, filename: string) => {
-    const blob = new Blob([content], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
+    try {
+      const blob = new Blob([content], { type: 'text/plain' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+      success('Downloaded!', `${filename} saved successfully`);
+    } catch (err) {
+      showError('Download failed', 'Please try again');
+    }
   };
 
   const handleReset = () => {
@@ -99,9 +112,17 @@ function App() {
 
   return (
     <div className="app">
+      <ToastContainer toasts={toasts} onRemove={removeToast} />
+
       <header className="header">
         <h1>🎨 AI Image to HTML Converter</h1>
         <p>Transform your design images into clean, semantic HTML & CSS</p>
+        <div className="feature-pills">
+          <span className="pill">AI-Powered</span>
+          <span className="pill">Semantic HTML5</span>
+          <span className="pill">Responsive CSS</span>
+          <span className="pill">Instant Preview</span>
+        </div>
       </header>
 
       <main className="main">
@@ -207,57 +228,23 @@ function App() {
               )}
 
               {activeTab === 'html' && (
-                <div className="code-container">
-                  <div className="code-header">
-                    <span>index.html</span>
-                    <div>
-                      <button
-                        className="btn-icon"
-                        onClick={() => handleCopy(result.html, 'HTML')}
-                        title="Copy HTML"
-                      >
-                        📋 Copy
-                      </button>
-                      <button
-                        className="btn-icon"
-                        onClick={() => handleDownload(result.html, 'index.html')}
-                        title="Download HTML"
-                      >
-                        💾 Download
-                      </button>
-                    </div>
-                  </div>
-                  <pre className="code-block">
-                    <code>{result.html}</code>
-                  </pre>
-                </div>
+                <CodeBlock
+                  code={result.html}
+                  language="html"
+                  filename="index.html"
+                  onCopy={() => handleCopy(result.html, 'HTML')}
+                  onDownload={() => handleDownload(result.html, 'index.html')}
+                />
               )}
 
               {activeTab === 'css' && (
-                <div className="code-container">
-                  <div className="code-header">
-                    <span>styles.css</span>
-                    <div>
-                      <button
-                        className="btn-icon"
-                        onClick={() => handleCopy(result.css, 'CSS')}
-                        title="Copy CSS"
-                      >
-                        📋 Copy
-                      </button>
-                      <button
-                        className="btn-icon"
-                        onClick={() => handleDownload(result.css, 'styles.css')}
-                        title="Download CSS"
-                      >
-                        💾 Download
-                      </button>
-                    </div>
-                  </div>
-                  <pre className="code-block">
-                    <code>{result.css}</code>
-                  </pre>
-                </div>
+                <CodeBlock
+                  code={result.css}
+                  language="css"
+                  filename="styles.css"
+                  onCopy={() => handleCopy(result.css, 'CSS')}
+                  onDownload={() => handleDownload(result.css, 'styles.css')}
+                />
               )}
             </div>
           </div>
